@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Crisis AI Dashboard</title>
+
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f172a;
+      color: white;
+      margin: 0;
+    }
+
+    .header {
+      text-align: center;
+      padding: 20px;
+      background: #020617;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .header h1 {
+      color: #38bdf8;
+      margin: 0;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      gap: 10px;
+    }
+
+    .card {
+      flex: 1;
+      background: #020617;
+      padding: 15px;
+      border-radius: 10px;
+      text-align: center;
+    }
+
+    .high { border-bottom: 4px solid #ef4444; }
+    .medium { border-bottom: 4px solid #f59e0b; }
+    .low { border-bottom: 4px solid #22c55e; }
+
+    .input-box {
+      background: #020617;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+
+    textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+    }
+
+    button {
+      margin-top: 10px;
+      padding: 10px 20px;
+      background: #38bdf8;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .result {
+      margin-top: 10px;
+      background: #1e293b;
+      padding: 10px;
+      border-radius: 8px;
+      white-space: pre-line;
+    }
+
+    .alert {
+      background: #020617;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      border-left: 6px solid #38bdf8;
+    }
+
+    .alert.high { border-left-color: #ef4444; }
+    .alert.medium { border-left-color: #f59e0b; }
+    .alert.low { border-left-color: #22c55e; }
+
+    .timestamp {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .status {
+      text-align: center;
+      margin-bottom: 10px;
+      color: #22c55e;
+    }
+
+  </style>
+</head>
+
+<body>
+
+<div class="header">
+  <h1>🚨 Crisis-AI</h1>
+  <p>Real-Time Emergency Monitoring System</p>
+</div>
+
+<div class="container">
+
+  <!-- SYSTEM STATUS -->
+  <div class="status">
+    System Status: ACTIVE | AI + Fallback Enabled
+  </div>
+
+  <!-- STATS -->
+  <div class="stats">
+    <div class="card">Total Alerts<br><h2 id="total">0</h2></div>
+    <div class="card high">High<br><h2 id="high">0</h2></div>
+    <div class="card medium">Medium<br><h2 id="medium">0</h2></div>
+    <div class="card low">Low<br><h2 id="low">0</h2></div>
+  </div>
+
+  <!-- INPUT -->
+  <div class="input-box">
+    <h3>Report Emergency</h3>
+    <textarea id="msg" rows="3"></textarea><br>
+    <button onclick="send()">Analyze</button>
+
+    <div id="output" class="result"></div>
+  </div>
+
+  <!-- LIVE FEED -->
+  <h3>🔥 Live Emergency Feed</h3>
+  <div id="alerts"></div>
+
+</div>
+
+<script>
+const socket = io("http://localhost:5000");
+
+// counters
+let total = 0, high = 0, medium = 0, low = 0;
+
+// update UI
+function updateStats() {
+  document.getElementById("total").innerText = total;
+  document.getElementById("high").innerText = high;
+  document.getElementById("medium").innerText = medium;
+  document.getElementById("low").innerText = low;
+}
+
+// send request
+async function send() {
+  const msg = document.getElementById("msg").value;
+  const output = document.getElementById("output");
+
+  output.innerText = "Analyzing...";
+
+  const res = await fetch("http://localhost:5000/analyze", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ message: msg })
+  });
+
+  const data = await res.json();
+  output.innerText = data.result + "\n\nSource: " + data.source;
+}
+
+// format time
+function getTime() {
+  return new Date().toLocaleTimeString();
+}
+
+// receive real-time alerts
+socket.on("new_alert", (data) => {
+  total++;
+
+  let type = "low";
+  if (data.result.includes("HIGH")) { high++; type = "high"; }
+  else if (data.result.includes("MEDIUM")) { medium++; type = "medium"; }
+  else { low++; }
+
+  updateStats();
+
+  const box = document.createElement("div");
+  box.className = "alert " + type;
+
+  box.innerHTML = `
+    <div class="timestamp">🕒 ${getTime()}</div>
+    <b>📢 ${data.message}</b><br><br>
+    ${data.result.replace(/\n/g, "<br>")}
+    <br><small>Source: ${data.source}</small>
+  `;
+
+  document.getElementById("alerts").prepend(box);
+});
+</script>
+
+</body>
+</html>
